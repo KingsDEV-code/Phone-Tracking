@@ -227,8 +227,8 @@ export function RegisterBeaconPanel({
     }
   };
 
-  const numericLat = Number(latInput);
-  const numericLng = Number(lngInput);
+  const numericLat = latInput.trim() === '' ? Number.NaN : Number(latInput);
+  const numericLng = lngInput.trim() === '' ? Number.NaN : Number(lngInput);
 
   return (
     <div className="max-w-2xl mx-auto p-6 lg:p-8">

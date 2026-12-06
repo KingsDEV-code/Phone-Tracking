@@ -264,18 +264,38 @@ function MapCanvasInner({
 
 export function TrackingMap(props: TrackingMapProps) {
   if (!props.apiKey) {
+    const beacon = props.selectedBeacon;
     return (
       <div
         data-testid="map-missing-key"
         className="h-full w-full bg-slate-100 flex flex-col items-center justify-center p-6 text-center"
       >
-        <MapPin className="w-8 h-8 text-slate-400 mb-3" />
+        <MapPin className="w-8 h-8 text-blue-700 mb-3" />
         <h2 className="text-base font-semibold text-slate-900">
-          Google Maps API key not configured
+          {beacon
+            ? `${beacon.label} · ${beacon.areaLabel}`
+            : 'Google Maps API key not configured'}
         </h2>
         <p className="text-sm text-slate-600 max-w-md mt-1">
-          Configure VITE_GOOGLE_MAPS_API_KEY to render live map markers.
+          {beacon
+            ? 'Embedded map requires VITE_GOOGLE_MAPS_API_KEY in deployment secrets. Exact coordinates and check-in tracking remain active.'
+            : 'Configure VITE_GOOGLE_MAPS_API_KEY to render live map markers.'}
         </p>
+        {beacon && (
+          <div className="mt-4 flex flex-col items-center gap-2.5">
+            <div className="px-4 py-2 bg-white border border-slate-200 rounded-lg text-xs font-mono tabular-nums text-slate-800">
+              {beacon.lat.toFixed(6)}, {beacon.lng.toFixed(6)}
+            </div>
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${beacon.lat},${beacon.lng}`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3.5 py-1.5 text-xs font-medium text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap"
+            >
+              Open Pin in Google Maps
+            </a>
+          </div>
+        )}
       </div>
     );
   }
