@@ -1,0 +1,196 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public-safe user workspace profile keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document for the authenticated user.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "updatedAt"]
+    },
+    "Beacon": {
+      "title": "Beacon",
+      "description": "A registered phone number or Gmail identifier with explicit consent and latest coordinates.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "identifier": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "normalizedIdentifier": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "identifierType": {
+          "type": "string",
+          "enum": ["phone", "gmail"]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "shareCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "sharingEnabled": {
+          "type": "boolean"
+        },
+        "consentConfirmed": {
+          "type": "boolean"
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "accuracyMeters": {
+          "type": "number"
+        },
+        "areaLabel": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "authorizedViewerEmails": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "ownerEmail",
+        "identifier",
+        "normalizedIdentifier",
+        "identifierType",
+        "label",
+        "shareCode",
+        "sharingEnabled",
+        "consentConfirmed",
+        "lat",
+        "lng",
+        "accuracyMeters",
+        "areaLabel",
+        "authorizedViewerEmails",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LocationPing": {
+      "title": "LocationPing",
+      "description": "Immutable historical coordinate check-in for a registered beacon.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "accuracyMeters": {
+          "type": "number"
+        },
+        "areaLabel": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "source": {
+          "type": "string",
+          "enum": ["gps", "manual"]
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "lat", "lng", "accuracyMeters", "areaLabel", "source", "recordedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User workspace profile."
+    },
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII for the authenticated user."
+    },
+    "/beacons/{beaconId}": {
+      "schema": { "$ref": "#/entities/Beacon" },
+      "description": "Registered phone numbers and Gmail identifiers with location sharing consent."
+    },
+    "/beacons/{beaconId}/locations/{locationId}": {
+      "schema": { "$ref": "#/entities/LocationPing" },
+      "description": "Historical coordinate check-ins belonging to a registered beacon."
+    }
+  }
+}

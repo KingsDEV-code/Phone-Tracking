@@ -1,0 +1,6 @@
+{
+  "name": "BeaconLine",
+  "description": "Consent-based phone number and Gmail location registry with live Google Maps tracking and check-in history.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

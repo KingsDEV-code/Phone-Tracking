@@ -1,0 +1,248 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email is string;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isValidLatLng(lat, lng) {
+      return lat is number && lng is number && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['email', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'phone', 'updatedAt'])
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 200
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 32))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidViewerList(viewers) {
+      return viewers is list
+        && viewers.size() <= 10
+        && (viewers.size() == 0 || (viewers[0] is string && viewers[0].size() >= 3 && viewers[0].size() <= 200));
+    }
+
+    function isValidBeacon(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'ownerEmail',
+          'identifier',
+          'normalizedIdentifier',
+          'identifierType',
+          'label',
+          'shareCode',
+          'sharingEnabled',
+          'consentConfirmed',
+          'lat',
+          'lng',
+          'accuracyMeters',
+          'areaLabel',
+          'authorizedViewerEmails',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'ownerEmail',
+          'identifier',
+          'normalizedIdentifier',
+          'identifierType',
+          'label',
+          'shareCode',
+          'sharingEnabled',
+          'consentConfirmed',
+          'lat',
+          'lng',
+          'accuracyMeters',
+          'areaLabel',
+          'authorizedViewerEmails',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerEmail is string
+        && data.ownerEmail.size() >= 3
+        && data.ownerEmail.size() <= 200
+        && data.identifier is string
+        && data.identifier.size() >= 5
+        && data.identifier.size() <= 160
+        && data.normalizedIdentifier is string
+        && data.normalizedIdentifier.size() >= 5
+        && data.normalizedIdentifier.size() <= 160
+        && (data.identifierType == 'phone' || data.identifierType == 'gmail')
+        && data.label is string
+        && data.label.size() >= 1
+        && data.label.size() <= 80
+        && data.shareCode is string
+        && data.shareCode.size() >= 6
+        && data.shareCode.size() <= 24
+        && data.shareCode.matches('^[A-Z0-9\\-]+$')
+        && data.sharingEnabled is bool
+        && data.consentConfirmed is bool
+        && data.consentConfirmed == true
+        && isValidLatLng(data.lat, data.lng)
+        && data.accuracyMeters is number
+        && data.accuracyMeters >= 0
+        && data.accuracyMeters <= 50000
+        && data.areaLabel is string
+        && data.areaLabel.size() <= 140
+        && isValidViewerList(data.authorizedViewerEmails)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLocationPing(data) {
+      return data.keys().hasAll(['ownerId', 'lat', 'lng', 'accuracyMeters', 'areaLabel', 'source', 'recordedAt'])
+        && data.keys().hasOnly(['ownerId', 'lat', 'lng', 'accuracyMeters', 'areaLabel', 'source', 'recordedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidLatLng(data.lat, data.lng)
+        && data.accuracyMeters is number
+        && data.accuracyMeters >= 0
+        && data.accuracyMeters <= 50000
+        && data.areaLabel is string
+        && data.areaLabel.size() <= 140
+        && (data.source == 'gps' || data.source == 'manual')
+        && data.recordedAt is timestamp;
+    }
+
+    function canReadBeaconData(beaconData) {
+      return isVerifiedUser() && (
+        beaconData.ownerId == request.auth.uid ||
+        (beaconData.sharingEnabled == true && request.auth.token.email in beaconData.authorizedViewerEmails)
+      );
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /private/info {
+        allow get: if isOwner(userId) && isValidId(userId);
+        allow list: if false;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidUserPrivateInfo(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidUserPrivateInfo(incoming())
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(userId);
+      }
+    }
+
+    match /beacons/{beaconId} {
+      allow get: if isValidId(beaconId) && canReadBeaconData(existing());
+      allow list: if canReadBeaconData(existing());
+
+      allow create: if isVerifiedUser()
+        && isValidId(beaconId)
+        && isValidBeacon(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().ownerEmail == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(beaconId)
+        && isValidBeacon(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().ownerEmail == existing().ownerEmail
+        && incoming().identifier == existing().identifier
+        && incoming().normalizedIdentifier == existing().normalizedIdentifier
+        && incoming().identifierType == existing().identifierType
+        && incoming().shareCode == existing().shareCode
+        && incoming().consentConfirmed == existing().consentConfirmed
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['lat', 'lng', 'accuracyMeters', 'areaLabel', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['label', 'sharingEnabled', 'authorizedViewerEmails', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(beaconId)
+        && existing().ownerId == request.auth.uid;
+
+      match /locations/{locationId} {
+        allow get: if isValidId(beaconId)
+          && isValidId(locationId)
+          && canReadBeaconData(get(/databases/$(database)/documents/beacons/$(beaconId)).data);
+        allow list: if isValidId(beaconId)
+          && canReadBeaconData(get(/databases/$(database)/documents/beacons/$(beaconId)).data);
+
+        allow create: if isVerifiedUser()
+          && isValidId(beaconId)
+          && isValidId(locationId)
+          && isValidLocationPing(incoming())
+          && incoming().recordedAt == request.time
+          && exists(/databases/$(database)/documents/beacons/$(beaconId))
+          && get(/databases/$(database)/documents/beacons/$(beaconId)).data.ownerId == request.auth.uid;
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(beaconId)
+          && isValidId(locationId)
+          && exists(/databases/$(database)/documents/beacons/$(beaconId))
+          && get(/databases/$(database)/documents/beacons/$(beaconId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}
